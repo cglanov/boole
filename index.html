@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Critter Sorter — Boolean Logic Puzzle</title>
+  <style>
+    :root {
+      --bg: #eef4ff;
+      --panel: #ffffff;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --scratch-op: #40bf4a;
+      --scratch-op-dark: #2e8f36;
+      --scratch-sense: #4cbfe6;
+      --scratch-sense-dark: #2c96bc;
+      --scratch-ctrl: #ffab19;
+      --scratch-ctrl-dark: #cf8500;
+      --target: #f59e0b;
+      --good: #16a34a;
+      --bad: #dc2626;
+      --warn: #d97706;
+      --shadow: 0 6px 0 rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #4c97ff;
+      color: white;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.35rem;
+      letter-spacing: 0.3px;
+    }
+    .level-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .level-btn {
+      border: 3px solid rgba(255,255,255,0.45);
+      background: rgba(255,255,255,0.18);
+      color: white;
+      font-weight: 800;
+      border-radius: 999px;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .level-btn:hover { transform: translateY(-2px); }
+    .level-btn.active {
+      background: #ffab19;
+      border-color: white;
+      color: #1e293b;
+      box-shadow: 0 3px 0 rgba(0,0,0,0.2);
+    }
+    .level-btn.done::after { content: " ★"; }
+
+    main {
+      width: min(1240px, 100%);
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      flex: 1;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 3px solid var(--border);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mission {
+      background: #fffbeb;
+      border: 3px solid #fcd34d;
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .mission h2 { margin: 0 0 4px; font-size: 1.1rem; }
+    .mission p { margin: 0; color: #475569; font-weight: 600; font-size: 0.95rem; }
+
+    .yard {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 12px;
+    }
+    .animal-card {
+      position: relative;
+      background: #f8fafc;
+      border: 3px solid #cbd5e1;
+      border-radius: 18px;
+      padding: 10px 8px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s, background 0.14s;
+      user-select: none;
+    }
+    .animal-card:hover { transform: translateY(-3px); }
+    .animal-card.target {
+      border-color: var(--target);
+      background: #fffbeb;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+    }
+    .animal-card.target::before {
+      content: "★ TARGET";
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--target);
+      color: #1e293b;
+      font-size: 0.65rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .animal-card.hint-match {
+      outline: 4px dashed #38bdf8;
+      outline-offset: 2px;
+    }
+    .animal-card.res-tp {
+      border-color: var(--good);
+      background: #dcfce7;
+      transform: scale(1.03);
+    }
+    .animal-card.res-fp {
+      border-color: var(--bad);
+      background: #fee2e2;
+      animation: shake 0.3s;
+    }
+    .animal-card.res-fn {
+      border-color: var(--warn);
+      background: #fef3c7;
+      animation: shake 0.3s;
+    }
+    .animal-card.res-tn {
+      opacity: 0.55;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .emoji { font-size: 2.5rem; line-height: 1.1; }
+    .aname { font-weight: 800; font-size: 0.92rem; margin-top: 4px; }
+    .badge {
+      position: absolute;
+      bottom: -9px;
+      right: 8px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: white;
+      display: none;
+    }
+    .res-tp .badge, .res-fp .badge, .res-fn .badge { display: inline-block; }
+    .res-tp .badge { background: var(--good); }
+    .res-fp .badge { background: var(--bad); }
+    .res-fn .badge { background: var(--warn); }
+
+    .inspector {
+      background: #f1f5f9;
+      border: 3px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 68px;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .tag {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 2px solid #7dd3fc;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    /* Scratch-style Blockly workspace */
+    .toolbox {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px;
+      background: #f1f5f9;
+      border: 3px dashed #cbd5e1;
+      border-radius: 16px;
+    }
+    .block {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 0.9rem;
+      color: white;
+      cursor: pointer;
+      border: 3px solid rgba(0,0,0,0.18);
+      box-shadow: 0 4px 0 rgba(0,0,0,0.18);
+      user-select: none;
+      transition: transform 0.1s;
+    }
+    .block:hover { transform: translateY(-2px); }
+    .block:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.18); }
+    .block.op { background: var(--scratch-op); border-color: var(--scratch-op-dark); }
+    .block.sense { background: var(--scratch-sense); border-color: var(--scratch-sense-dark); }
+
+    .hat-frame {
+      background: var(--scratch-ctrl);
+      border: 4px solid var(--scratch-ctrl-dark);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 6px 0 rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hat-title {
+      color: #1e293b;
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 0.3px;
+    }
+    .slot {
+      background: rgba(255,255,255,0.45);
+      border: 3px dashed rgba(0,0,0,0.28);
+      border-radius: 16px;
+      min-height: 54px;
+      padding: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .slot.active-slot {
+      background: #ffffff;
+      border: 3px solid #2563eb;
+      box-shadow: 0 0 0 4px rgba(37,99,235,0.2);
+    }
+    .slot-placeholder {
+      color: #475569;
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+
+    .expr-node {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 16px;
+      color: white;
+      font-weight: 900;
+      border: 3px solid rgba(0,0,0,0.2);
+      position: relative;
+    }
+    .expr-node.op { background: var(--scratch-op); border-color: var(--scratch-op-dark); }
+    .expr-node.sense { background: var(--scratch-sense); border-color: var(--scratch-sense-dark); }
+    .expr-node select {
+      font: inherit;
+      font-weight: 800;
+      color: #0f172a;
+      background: white;
+      border: 2px solid rgba(0,0,0,0.2);
+      border-radius: 999px;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+    .remove-btn {
+      background: rgba(0,0,0,0.24);
+      border: none;
+      color: white;
+      font-weight: 900;
+      border-radius: 999px;
+      width: 22px;
+      height: 22px;
+      line-height: 22px;
+      padding: 0;
+      cursor: pointer;
+    }
+    .remove-btn:hover { background: #dc2626; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn {
+      border: 3px solid rgba(0,0,0,0.16);
+      border-radius: 14px;
+      padding: 10px 16px;
+      font-weight: 900;
+      font-size: 0.95rem;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+      transition: transform 0.1s;
+    }
+    .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.15); }
+    .btn-run { background: #22c55e; color: white; border-color: #15803d; }
+    .btn-hint { background: #38bdf8; color: #0f172a; border-color: #0284c7; }
+    .btn-clear { background: #e2e8f0; color: #1e293b; border-color: #94a3b8; }
+    .btn-next { background: #f59e0b; color: #1e293b; border-color: #b45309; display: none; }
+
+    .feedback {
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      display: none;
+      border: 3px solid transparent;
+    }
+    .feedback.show { display: block; }
+    .feedback.win { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .feedback.oops { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .feedback.info { background: #e0f2fe; border-color: #0284c7; color: #0c4a6e; }
+
+    .code-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      background: #0f172a;
+      color: #a5f3fc;
+      padding: 10px 12px;
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🦁 Critter Sorter</div>
+    <div class="level-pills" id="levelPills"></div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="mission">
+        <div>
+          <h2 id="missionTitle">Level 1</h2>
+          <p id="missionDesc">Keep only the starred targets!</p>
+        </div>
+        <div id="blockCount" style="font-weight:900; color:#b45309; white-space:nowrap;">Blocks: 0</div>
+      </div>
+
+      <div class="yard" id="yard"></div>
+
+      <div class="inspector" id="inspector">
+        <div style="font-size:2rem;">🔎</div>
+        <div>
+          <div style="font-weight:900;">Attribute Inspector</div>
+          <div style="color:var(--muted); font-size:0.9rem;">Hover or click any animal to see its exact tags.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="font-weight:900; font-size:1.05rem;">1. Click a block to add it into the highlighted slot:</div>
+      <div class="toolbox">
+        <div class="block sense" onclick="insertBlock('attr')">has [attribute ▾]</div>
+        <div class="block op" onclick="insertBlock('and')">( ) AND ( )</div>
+        <div class="block op" onclick="insertBlock('or')">( ) OR ( )</div>
+        <div class="block op" onclick="insertBlock('not')">NOT ( )</div>
+      </div>
+
+      <div style="font-weight:900; font-size:1.05rem;">2. Build your rule inside the gate:</div>
+      <div class="hat-frame">
+        <div class="hat-title">KEEP animal IF</div>
+        <div id="workspace"></div>
+      </div>
+
+      <div class="code-preview" id="codePreview">rule = (empty)</div>
+
+      <div class="controls">
+        <button class="btn btn-run" onclick="runScanner()">▶ Run Scanner</button>
+        <button class="btn btn-hint" onclick="toggleHint()">💡 Hint Preview</button>
+        <button class="btn btn-clear" onclick="clearRule()">↺ Clear</button>
+        <button class="btn btn-next" id="nextBtn" onclick="nextLevel()">Next Level →</button>
+      </div>
+
+      <div class="feedback" id="feedback"></div>
+    </section>
+  </main>
+
+  <script>
+    const ATTRS = [
+      { id: "two_legs", label: "2 legs" },
+      { id: "four_legs", label: "4 legs" },
+      { id: "six_legs", label: "6 legs" },
+      { id: "fur", label: "fur" },
+      { id: "feathers", label: "feathers" },
+      { id: "tail", label: "a tail" },
+      { id: "teeth", label: "teeth" },
+      { id: "eggs", label: "lays eggs" },
+      { id: "desert", label: "lives in desert" },
+      { id: "large", label: "really large" },
+      { id: "red", label: "is red" }
+    ];
+    const ATTR_LABEL = Object.fromEntries(ATTRS.map(a => [a.id, a.label]));
+
+    const ANIMALS = [
+      { id: "ostrich", name: "Ostrich", emoji: "🦤", attrs: ["two_legs", "feathers", "eggs", "desert", "large"] },
+      { id: "eagle", name: "Eagle", emoji: "🦅", attrs: ["two_legs", "feathers", "tail", "eggs"] },
+      { id: "flamingo", name: "Flamingo", emoji: "🦩", attrs: ["two_legs", "feathers", "eggs", "red"] },
+      { id: "fox", name: "Red Fox", emoji: "🦊", attrs: ["four_legs", "fur", "tail", "teeth", "red"] },
+      { id: "camel", name: "Camel", emoji: "🐪", attrs: ["four_legs", "fur", "tail", "teeth", "desert", "large"] },
+      { id: "polar", name: "Polar Bear", emoji: "🐻‍❄️", attrs: ["four_legs", "fur", "teeth", "large"] },
+      { id: "fennex", name: "Fennec Fox", emoji: "🦊", attrs: ["four_legs", "fur", "tail", "teeth", "desert"] },
+      { id: "ant", name: "Red Ant", emoji: "🐜", attrs: ["six_legs", "eggs", "desert", "red"] },
+      { id: "ladybug", name: "Ladybug", emoji: "🐞", attrs: ["six_legs", "eggs", "red"] },
+      { id: "beetle", name: "Sand Beetle", emoji: "🪲", attrs: ["six_legs", "eggs", "desert"] },
+      { id: "elephant", name: "Elephant", emoji: "🐘", attrs: ["four_legs", "tail", "teeth", "large"] },
+      { id: "snake", name: "Desert Snake", emoji: "🐍", attrs: ["tail", "teeth", "eggs", "desert"] }
+    ];
+
+    const LEVELS = [
+      {
+        title: "Level 1: Single Condition",
+        desc: "Keep every animal that has feathers.",
+        targetFn: a => a.attrs.includes("feathers")
+      },
+      {
+        title: "Level 2: Narrow with AND",
+        desc: "Keep only animals that have fur AND live in the desert.",
+        targetFn: a => a.attrs.includes("fur") && a.attrs.includes("desert")
+      },
+      {
+        title: "Level 3: Exclude with NOT",
+        desc: "Keep animals that have fur, NOT the ones that are red.",
+        targetFn: a => a.attrs.includes("fur") && !a.attrs.includes("red")
+      },
+      {
+        title: "Level 4: Group with OR",
+        desc: "Keep animals that have 6 legs OR are really large.",
+        targetFn: a => a.attrs.includes("six_legs") || a.attrs.includes("large")
+      },
+      {
+        title: "Level 5: Nested Logic Boss!",
+        desc: "Keep (2 legs AND feathers) OR (6 legs AND red).",
+        targetFn: a => (a.attrs.includes("two_legs") && a.attrs.includes("feathers")) || (a.attrs.includes("six_legs") && a.attrs.includes("red"))
+      }
+    ];
+
+    let currentLevel = 0;
+    let completed = new Set();
+    let rootExpr = null;
+    let activePath = "root";
+    let showHint = false;
+    let lastResults = {};
+
+    function getNode(path) {
+      if (path === "root") return rootExpr;
+      const parts = path.split(".").slice(1);
+      let cur = rootExpr;
+      for (const p of parts) {
+        if (!cur) return null;
+        cur = cur[p];
+      }
+      return cur;
+    }
+
+    function setNode(path, value) {
+      if (path === "root") {
+        rootExpr = value;
+        return;
+      }
+      const parts = path.split(".").slice(1);
+      const last = parts.pop();
+      let cur = rootExpr;
+      for (const p of parts) cur = cur[p];
+      cur[last] = value;
+    }
+
+    function insertBlock(kind) {
+      let node;
+      if (kind === "attr") node = { type: "attr", attr: "feathers" };
+      else if (kind === "not") node = { type: "not", child: null };
+      else node = { type: kind, left: null, right: null };
+
+      setNode(activePath, node);
+
+      if (kind === "not") activePath = activePath + ".child";
+      else if (kind === "and" || kind === "or") activePath = activePath + ".left";
+
+      lastResults = {};
+      hideFeedback();
+      render();
+    }
+
+    function removeNode(path) {
+      setNode(path, null);
+      activePath = path;
+      lastResults = {};
+      hideFeedback();
+      render();
+    }
+
+    function evalExpr(node, animal) {
+      if (!node) return null;
+      if (node.type === "attr") return animal.attrs.includes(node.attr);
+      if (node.type === "not") {
+        const c = evalExpr(node.child, animal);
+        return c === null ? null : !c;
+      }
+      const l = evalExpr(node.left, animal);
+      const r = evalExpr(node.right, animal);
+      if (l === null || r === null) return null;
+      return node.type === "and" ? (l && r) : (l || r);
+    }
+
+    function exprToCode(node) {
+      if (!node) return "___";
+      if (node.type === "attr") return `has("${ATTR_LABEL[node.attr]}")`;
+      if (node.type === "not") return `NOT (${exprToCode(node.child)})`;
+      return `(${exprToCode(node.left)} ${node.type.toUpperCase()} ${exprToCode(node.right)})`;
+    }
+
+    function countBlocks(node) {
+      if (!node) return 0;
+      if (node.type === "attr") return 1;
+      if (node.type === "not") return 1 + countBlocks(node.child);
+      return 1 + countBlocks(node.left) + countBlocks(node.right);
+    }
+
+    function hasEmptySlot(node) {
+      if (!node) return true;
+      if (node.type === "attr") return false;
+      if (node.type === "not") return hasEmptySlot(node.child);
+      return hasEmptySlot(node.left) || hasEmptySlot(node.right);
+    }
+
+    function runScanner() {
+      if (!rootExpr || hasEmptySlot(rootExpr)) {
+        showFeedback("info", "Fill every empty slot first so the scanner has a complete rule!");
+        return;
+      }
+      const lvl = LEVELS[currentLevel];
+      let tp = 0, fp = 0, fn = 0;
+      let firstFP = null, firstFN = null;
+      lastResults = {};
+
+      for (const a of ANIMALS) {
+        const isTarget = lvl.targetFn(a);
+        const kept = evalExpr(rootExpr, a);
+        if (isTarget && kept) { lastResults[a.id] = "tp"; tp++; }
+        else if (!isTarget && kept) { lastResults[a.id] = "fp"; fp++; if (!firstFP) firstFP = a.name; }
+        else if (isTarget && !kept) { lastResults[a.id] = "fn"; fn++; if (!firstFN) firstFN = a.name; }
+        else { lastResults[a.id] = "tn"; }
+      }
+
+      if (fp === 0 && fn === 0) {
+        completed.add(currentLevel);
+        showFeedback("win", `🎉 Perfect! Your rule kept all ${tp} targets and blocked every non-target using ${countBlocks(rootExpr)} blocks!`);
+        document.getElementById("nextBtn").style.display = currentLevel < LEVELS.length - 1 ? "inline-block" : "none";
+      } else {
+        let msg = "Not quite yet! ";
+        if (fp > 0) msg += `Your rule accidentally let in the ${firstFP}. `;
+        if (fn > 0) msg += `Your rule missed the ${firstFN}.`;
+        showFeedback("oops", msg);
+      }
+      render();
+    }
+
+    function toggleHint() {
+      showHint = !showHint;
+      render();
+    }
+
+    function clearRule() {
+      rootExpr = null;
+      activePath = "root";
+      lastResults = {};
+      hideFeedback();
+      document.getElementById("nextBtn").style.display = "none";
+      render();
+    }
+
+    function selectLevel(idx) {
+      currentLevel = idx;
+      clearRule();
+      showHint = false;
+      render();
+    }
+
+    function nextLevel() {
+      if (currentLevel < LEVELS.length - 1) selectLevel(currentLevel + 1);
+    }
+
+    function showFeedback(type, msg) {
+      const el = document.getElementById("feedback");
+      el.className = "feedback show " + type;
+      el.textContent = msg;
+    }
+
+    function hideFeedback() {
+      document.getElementById("feedback").className = "feedback";
+    }
+
+    function inspectAnimal(a) {
+      const insp = document.getElementById("inspector");
+      insp.innerHTML = `
+        <div style="font-size:2.3rem;">${a.emoji}</div>
+        <div>
+          <div style="font-weight:900;">${a.name}</div>
+          <div class="tags">${a.attrs.map(id => `<span class="tag">${ATTR_LABEL[id]}</span>`).join("")}</div>
+        </div>
+      `;
+    }
+
+    function renderNode(node, path) {
+      if (!node) {
+        const div = document.createElement("div");
+        div.className = "slot" + (activePath === path ? " active-slot" : "");
+        div.innerHTML = `<span class="slot-placeholder">${activePath === path ? "Click a block above!" : "empty slot"}</span>`;
+        div.onclick = (e) => {
+          e.stopPropagation();
+          activePath = path;
+          render();
+        };
+        return div;
+      }
+
+      const wrap = document.createElement("div");
+      wrap.className = "expr-node " + (node.type === "attr" ? "sense" : "op");
+
+      if (node.type === "attr") {
+        wrap.append("has ");
+        const sel = document.createElement("select");
+        ATTRS.forEach(a => {
+          const opt = document.createElement("option");
+          opt.value = a.id;
+          opt.textContent = a.label;
+          if (a.id === node.attr) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.onchange = (e) => {
+          node.attr = e.target.value;
+          lastResults = {};
+          render();
+        };
+        wrap.appendChild(sel);
+      } else if (node.type === "not") {
+        wrap.append("NOT ");
+        wrap.appendChild(renderNode(node.child, path + ".child"));
+      } else {
+        wrap.appendChild(renderNode(node.left, path + ".left"));
+        const lbl = document.createElement("span");
+        lbl.textContent = node.type.toUpperCase();
+        wrap.appendChild(lbl);
+        wrap.appendChild(renderNode(node.right, path + ".right"));
+      }
+
+      const rem = document.createElement("button");
+      rem.className = "remove-btn";
+      rem.title = "Remove block";
+      rem.textContent = "×";
+      rem.onclick = (e) => {
+        e.stopPropagation();
+        removeNode(path);
+      };
+      wrap.appendChild(rem);
+      return wrap;
+    }
+
+    function render() {
+      // Level pills
+      const pills = document.getElementById("levelPills");
+      pills.innerHTML = "";
+      LEVELS.forEach((l, i) => {
+        const b = document.createElement("button");
+        b.className = "level-btn" + (i === currentLevel ? " active" : "") + (completed.has(i) ? " done" : "");
+        b.textContent = `L${i + 1}`;
+        b.onclick = () => selectLevel(i);
+        pills.appendChild(b);
+      });
+
+      // Mission
+      const lvl = LEVELS[currentLevel];
+      document.getElementById("missionTitle").textContent = lvl.title;
+      document.getElementById("missionDesc").textContent = lvl.desc;
+      document.getElementById("blockCount").textContent = `Blocks: ${countBlocks(rootExpr)}`;
+
+      // Yard
+      const yard = document.getElementById("yard");
+      yard.innerHTML = "";
+      ANIMALS.forEach(a => {
+        const card = document.createElement("div");
+        const isTarget = lvl.targetFn(a);
+        const res = lastResults[a.id];
+        const hintMatch = showHint && rootExpr && evalExpr(rootExpr, a) === true;
+
+        card.className = "animal-card"
+          + (isTarget ? " target" : "")
+          + (hintMatch ? " hint-match" : "")
+          + (res ? " res-" + res : "");
+
+        const badgeText = res === "tp" ? "✓ KEPT" : res === "fp" ? "✕ WRONG" : res === "fn" ? "! MISSED" : "";
+        card.innerHTML = `
+          <div class="emoji">${a.emoji}</div>
+          <div class="aname">${a.name}</div>
+          <div class="badge">${badgeText}</div>
+        `;
+        card.onmouseenter = () => inspectAnimal(a);
+        card.onclick = () => inspectAnimal(a);
+        yard.appendChild(card);
+      });
+
+      // Workspace
+      const ws = document.getElementById("workspace");
+      ws.innerHTML = "";
+      ws.appendChild(renderNode(rootExpr, "root"));
+
+      // Code preview
+      document.getElementById("codePreview").textContent = "KEEP IF " + exprToCode(rootExpr);
+    }
+
+    render();
+  </script>
+</body>
+</html>
